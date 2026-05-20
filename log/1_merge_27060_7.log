@@ -1,0 +1,41 @@
+DEM1
+timesteps: 30
+batch_size: 32
+learning_rate: 2.5e-05
+nb_epoch: 20
+middle_temperate_site_mape2_3
+kfold: 1
+测试样本： [54727 53976 53875 57030 53961 53966 54903 54826 57037 53771 53978 53677
+ 53970 57038 57072 53874 53679 57076 53763 53780 57052 53972]
+85
+22
+输入数据形状： (525130, 7, 7) (525130, 5) (525130, 7, 7) (525130, 7, 7)
+大于0.5: 523088
+雨季: 218450
+(523088, 7, 7) (523088, 5) (523088, 7, 7) (523088, 7, 7)
+训练集形状： (135916, 7, 7) (135916, 5) (135916, 7, 7) (135916, 7, 7)
+大于0.5: 135916
+雨季: 56540
+(135916, 7, 7) (135916, 5) (135916, 7, 7) (135916, 7, 7)
+IMAGE数据MEAN,STD 1.7549254 5.7712803
+测试集相关系数： tf.Tensor(0.02192777, shape=(), dtype=float32)
+月降水数据形状： (523088, 1) (135916, 1)
+(135916, 30, 7, 7, 1) (135916, 1)
+rolling后形状: (523088, 30, 7, 7, 1) (523088, 1)
+打乱训练顺序后形状 (523088, 30, 7, 7, 1) (523088, 1) (523088, 30, 7, 7, 1) (523088, 30, 7, 7, 1)
+data-max 256.8043212890625 data-min 0.0
+label-max 256.03333333333336 label-min 0.0
+GridSat-max 1.0 GridSat-min 0.0
+dem-max 1.0 dem-min 0.0
+(523088, 30, 7, 7, 1)
+(523088, 1)
+(None, 30, 91)
+6949
+Traceback (most recent call last):
+  File "/home/jianzhipeng/CNN_LSTM/New_subregion/precipitation_merge.py", line 438, in <module>
+    history = model.fit([X_train, dem_train, gridsat_train, data_last2], y_train,
+  File "/home/jianzhipeng/anaconda3/envs/multifusion_new/lib/python3.8/site-packages/keras/utils/traceback_utils.py", line 67, in error_handler
+    raise e.with_traceback(filtered_tb) from None
+  File "/home/jianzhipeng/anaconda3/envs/multifusion_new/lib/python3.8/site-packages/tensorflow/python/framework/constant_op.py", line 102, in convert_to_eager_tensor
+    return ops.EagerTensor(value, ctx.device_name, dtype)
+tensorflow.python.framework.errors_impl.InternalError: Failed copying input tensor from /job:localhost/replica:0/task:0/device:CPU:0 to /job:localhost/replica:0/task:0/device:GPU:0 in order to run _EagerConst: Dst tensor is not initialized.

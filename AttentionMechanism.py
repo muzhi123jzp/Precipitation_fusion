@@ -1,0 +1,206 @@
+from keras import backend as K
+from keras.layers import Layer
+from keras import initializers, regularizers, constraints
+
+
+# def dot_product(x, kernel):
+#     """
+#     Wrapper for dot product operation, in order to be compatible with both
+#     Theano and Tensorflow
+#     Args:
+#         x (): input
+#         kernel (): weights
+#     Returns:
+#     """
+#     if K.backend() == 'tensorflow':
+#         return K.squeeze(K.dot(x, K.expand_dims(kernel)), axis=-1)
+#     else:
+#         return K.dot(x, kernel)
+#
+#
+# class AttentionWithContext(Layer):
+#     """
+#     Attention operation, with a context/query vector, for temporal data.
+#     Supports Masking.
+#     Follows the work of Yang et al. [https://www.cs.cmu.edu/~diyiy/docs/naacl16.pdf]
+#     "Hierarchical Attention Networks for Document Classification"
+#     by using a context vector to assist the attention
+#     # Input shape
+#         3D tensor with shape: `(samples, steps, features)`.
+#     # Output shape
+#         2D tensor with shape: `(samples, features)`.
+#     How to use:
+#     Just put it on top of an RNN Layer (GRU/LSTM/SimpleRNN) with return_sequences=True.
+#     The dimensions are inferred based on the output shape of the RNN.
+#     Note: The layer has been tested with Keras 2.0.6
+#     Example:
+#         model.add(LSTM(64, return_sequences=True))
+#         model.add(AttentionWithContext())
+#         # next add a Dense layer (for classification/regression) or whatever...
+#     """
+#
+#     def __init__(self,
+#                  W_regularizer=None, u_regularizer=None, b_regularizer=None,
+#                  W_constraint=None, u_constraint=None, b_constraint=None,
+#                  bias=True, **kwargs):
+#
+#         self.supports_masking = True
+#         self.init = initializers.get('glorot_uniform')
+#
+#         self.W_regularizer = regularizers.get(W_regularizer)
+#         self.u_regularizer = regularizers.get(u_regularizer)
+#         self.b_regularizer = regularizers.get(b_regularizer)
+#
+#         self.W_constraint = constraints.get(W_constraint)
+#         self.u_constraint = constraints.get(u_constraint)
+#         self.b_constraint = constraints.get(b_constraint)
+#
+#         self.bias = bias
+#         super(AttentionWithContext, self).__init__(**kwargs)
+#
+#     def build(self, input_shape):
+#         assert len(input_shape) == 3
+#
+#         self.W = self.add_weight((input_shape[-1], input_shape[-1],),
+#                                  initializer=self.init,
+#                                  name='{}_W'.format(self.name),
+#                                  regularizer=self.W_regularizer,
+#                                  constraint=self.W_constraint)
+#         if self.bias:
+#             self.b = self.add_weight((input_shape[-1],),
+#                                      initializer='zero',
+#                                      name='{}_b'.format(self.name),
+#                                      regularizer=self.b_regularizer,
+#                                      constraint=self.b_constraint)
+#
+#         self.u = self.add_weight((input_shape[-1],),
+#                                  initializer=self.init,
+#                                  name='{}_u'.format(self.name),
+#                                  regularizer=self.u_regularizer,
+#                                  constraint=self.u_constraint)
+#
+#         super(AttentionWithContext, self).build(input_shape)
+#
+#     def compute_mask(self, input, input_mask=None):
+#         # do not pass the mask to the next layers
+#         return None
+#
+#     def call(self, x, mask=None):
+#         uit = dot_product(x, self.W)
+#
+#         if self.bias:
+#             uit += self.b
+#
+#         uit = K.tanh(uit)
+#         ait = dot_product(uit, self.u)
+#
+#         a = K.exp(ait)
+#
+#         # apply mask after the exp. will be re-normalized next
+#         if mask is not None:
+#             # Cast the mask to floatX to avoid float64 upcasting in theano
+#             a *= K.cast(mask, K.floatx())
+#
+#         # in some cases especially in the early stages of training the sum may be almost zero
+#         # and this results in NaN's. A workaround is to add a very small positive number ε to the sum.
+#         # a /= K.cast(K.sum(a, axis=1, keepdims=True), K.floatx())
+#         a /= K.cast(K.sum(a, axis=1, keepdims=True) + K.epsilon(), K.floatx())
+#
+#         a = K.expand_dims(a)
+#         weighted_input = x * a
+#         return K.sum(weighted_input, axis=1)
+#
+#     def compute_output_shape(self, input_shape):
+#         return input_shape[0], input_shape[-1]
+
+
+from keras.layers import merge, concatenate, multiply, Dot, dot
+from keras.layers.core import *
+from keras.layers.recurrent import LSTM
+from keras.models import *
+from keras.layers.wrappers import TimeDistributed
+import keras
+from keras.activations import softmax
+from keras.layers import Multiply
+
+# from attention_utils import get_activations, get_data_recurrent
+
+INPUT_DIM = 64
+# TIME_STEPS = 30
+# if True, the attention vector is shared across the input_dimensions where the attention is applied.
+SINGLE_ATTENTION_VECTOR = False
+APPLY_ATTENTION_BEFORE_LSTM = False
+
+
+def attention_3d_block(inputs, TIME_STEPS):
+    # inputs.shape = (batch_size, time_steps, input_dim)
+    input_dim = int(inputs.shape[2])
+    # TIME_STEPS = int(inputs.shape[1])
+    a = Permute((2, 1))(inputs)
+    # a = Reshape((input_dim, TIME_STEPS))(a)  # this line is not useful. It's just to know which dimension is what.
+    a = Dense(TIME_STEPS, activation='softmax')(a)
+    if SINGLE_ATTENTION_VECTOR:
+        a = Lambda(lambda x: K.mean(x, axis=1), name='dim_reduction')(a)
+        a = RepeatVector(input_dim)(a)
+    a_probs = Permute((2, 1), name='attention_vec')(a)
+    output_attention_mul = multiply([inputs, a_probs])
+
+    return output_attention_mul
+
+
+def model_attention_applied_after_lstm(TIME_STEPS):
+    inputs = Input(shape=(TIME_STEPS, INPUT_DIM,))
+    lstm_units = 32
+    lstm_out = LSTM(lstm_units, return_sequences=True)(inputs)
+    attention_mul = attention_3d_block(lstm_out)
+    attention_mul = Flatten()(attention_mul)
+    output = Dense(1, activation='sigmoid')(attention_mul)
+    model = Model(input=[inputs], output=output)
+    return model
+
+
+def attention_3d(inputs, TIME_STEPS):
+    # inputs.shape = (batch_size, time_steps, input_dim)
+    # input_dim = int(inputs.shape[2])
+    # TIME_STEPS = int(inputs.shape[1])
+    a = Permute((2, 1))(inputs)
+    # a = Reshape((input_dim, TIME_STEPS))(a)  # this line is not useful. It's just to know which dimension is what.
+    att = Dense(TIME_STEPS, activation='tanh')(a)
+    mlt = dot([inputs, att], axes=[2, 1], normalize=True)
+    alphas = Lambda(lambda x: softmax(x, axis=1))(mlt)
+
+    output_attention_mul = dot([alphas, inputs], axes=[2, 1])
+    # a_probs = Permute((2, 1), name='attention_vec')(output_attention_mul)
+    output_attention_mul = keras.layers.concatenate([output_attention_mul, inputs], axis=-1)
+    # output_attention_mul = keras.layers.add([output_attention_mul, inputs])
+    return output_attention_mul
+
+
+def attention_3d_block_method2(inputs, TIME_STEPS):
+    # inputs.shape = (batch_size, time_steps, input_dim)
+    input_dim = int(inputs.shape[2])
+    a1 = Permute((2, 1))(inputs)
+    # a1 = Reshape((input_dim, TIME_STEPS))(a1)  # this line is not useful. It's just to know which dimension is what.
+    a1 = Dense(TIME_STEPS, activation='softmax')(a1)
+    a1 = Lambda(lambda x: K.mean(x, axis=1))(a1)
+    a1 = RepeatVector(input_dim)(a1)
+    a1 = Permute((2,1),name='attention_vec1')(a1)
+    a2 = Dense(input_dim, activation='softmax',name='attention_vec2')(inputs)
+    a2 = Lambda(lambda x: K.mean(x, axis=1))(a2)
+    a2 = RepeatVector(TIME_STEPS)(a2)
+    a_probs = Multiply()([a1,a2])
+    output_attention_mul = Multiply()([inputs, a_probs])
+    return output_attention_mul
+
+def attention_3d_block(inputs, TIME_STEPS):
+    # inputs.shape = (batch_size, time_steps, input_dim)
+    input_dim = int(inputs.shape[2])
+    a = Permute((2, 1))(inputs)
+    a = Reshape((input_dim, TIME_STEPS))(a) # this line is not useful. It's just to know which dimension is what.
+    a = Dense(TIME_STEPS, activation='softmax')(a)
+    if SINGLE_ATTENTION_VECTOR:
+        a = Lambda(lambda x: K.mean(x, axis=1), name='dim_reduction')(a)
+        a = RepeatVector(input_dim)(a)
+    a_probs = Permute((2, 1), name='attention_vec')(a)
+    output_attention_mul = Multiply()([inputs, a_probs])
+    return output_attention_mul

@@ -1,0 +1,18 @@
+predictBSk
+middle_temperate_site_mape2_3
+Traceback (most recent call last):
+  File "/home/jianzhipeng/CNN_LSTM/New_subregion/precipitation_merge.py", line 217, in <module>
+    label_s = pd.read_csv(label_s_path)[:]
+  File "/home/jianzhipeng/anaconda3/envs/multifusion_new/lib/python3.8/site-packages/pandas/util/_decorators.py", line 311, in wrapper
+    return func(*args, **kwargs)
+  File "/home/jianzhipeng/anaconda3/envs/multifusion_new/lib/python3.8/site-packages/pandas/io/parsers/readers.py", line 680, in read_csv
+    return _read(filepath_or_buffer, kwds)
+  File "/home/jianzhipeng/anaconda3/envs/multifusion_new/lib/python3.8/site-packages/pandas/io/parsers/readers.py", line 575, in _read
+    parser = TextFileReader(filepath_or_buffer, **kwds)
+  File "/home/jianzhipeng/anaconda3/envs/multifusion_new/lib/python3.8/site-packages/pandas/io/parsers/readers.py", line 933, in __init__
+    self._engine = self._make_engine(f, self.engine)
+  File "/home/jianzhipeng/anaconda3/envs/multifusion_new/lib/python3.8/site-packages/pandas/io/parsers/readers.py", line 1217, in _make_engine
+    self.handles = get_handle(  # type: ignore[call-overload]
+  File "/home/jianzhipeng/anaconda3/envs/multifusion_new/lib/python3.8/site-packages/pandas/io/common.py", line 789, in get_handle
+    handle = open(
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jianzhipeng/CNN_LSTM/data/subregion_data/predictBSk/predictBSk.csv'
